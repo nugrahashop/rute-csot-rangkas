@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Rute CSOT" />
+<meta name="theme-color" content="#0a2e4f" />
+<meta name="description" content="Aplikasi rute CSOT Tanah Abang - Rangkasbitung: klik stasiun jadi selesai, estimasi menit, arah balik otomatis." />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icon-180.png" />
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+<title>Rute CSOT — Tanah Abang ⇄ Rangkasbitung</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #12314e;
+    background:
+      radial-gradient(560px 380px at 108% -60px, rgba(45, 212, 191, .28), transparent 65%),
+      radial-gradient(520px 420px at -120px 108%, rgba(251, 191, 36, .30), transparent 65%),
+      linear-gradient(180deg, #eef7f2 0%, #f7f5ec 55%, #fdf6e9 100%);
+    background-attachment: fixed;
+    min-height: 100dvh;
+  }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 14px 14px 0; }
+
+  /* ---------- Header ---------- */
+  .head {
+    position: relative; overflow: hidden;
+    background: linear-gradient(135deg, #0a2e4f 0%, #0b3d63 55%, #0e5a74 100%);
+    border-radius: 26px; color: #fff;
+    padding: 18px 18px 16px;
+    box-shadow: 0 18px 36px -18px rgba(8, 47, 82, .55);
+  }
+  .head::before, .head::after {
+    content: ""; position: absolute; border-radius: 50%;
+    background: rgba(125, 211, 252, .16); pointer-events: none;
+  }
+  .head::before { width: 230px; height: 230px; right: -70px; top: -110px; }
+  .head::after { width: 150px; height: 150px; right: 60px; bottom: -105px; background: rgba(45, 212, 191, .14); }
+  .head > * { position: relative; z-index: 1; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 8px;
+    border: 1px solid rgba(255,255,255,.35); border-radius: 999px;
+    padding: 6px 14px; font-size: 12.5px; font-weight: 800; letter-spacing: .14em;
+  }
+  .chip i { width: 9px; height: 9px; border-radius: 50%; background: #2ee6a8; box-shadow: 0 0 0 3px rgba(46,230,168,.25); }
+  .head-main { display: flex; gap: 14px; align-items: stretch; margin-top: 14px; }
+  .route { flex: 1 1 auto; min-width: 0; align-self: center; }
+  .route .from, .route .to {
+    font-size: clamp(20px, 5.7vw, 32px); font-weight: 800; line-height: 1.18; letter-spacing: -.01em;
+    white-space: nowrap;
+  }
+  .route .to { color: #ffd23e; }
+  .route .arrow { color: #ffd23e; margin-right: 6px; }
+  .sisa {
+    flex: 0 1 140px; align-self: center; text-align: center;
+    border: 1px solid rgba(255,255,255,.35); border-radius: 18px;
+    background: rgba(255,255,255,.07);
+    padding: 11px 10px; min-width: 116px;
+  }
+  .sisa .lbl { font-size: 10.5px; font-weight: 800; letter-spacing: .1em; color: #9be8c8; text-transform: uppercase; }
+  .sisa .big { font-size: clamp(20px, 5.4vw, 24px); font-weight: 800; color: #ffd23e; line-height: 1.18; white-space: nowrap; }
+  .sisa .sub { font-size: 11.5px; color: rgba(255,255,255,.85); font-weight: 600; }
+  .prog-row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 16px; gap: 10px; }
+  .prog-row .txt { font-size: 14.5px; font-weight: 700; }
+  .prog-row .pct { font-size: 17px; font-weight: 800; color: #ffd23e; }
+  .bar { height: 9px; border-radius: 999px; background: rgba(255,255,255,.22); margin-top: 7px; overflow: hidden; }
+  .bar i {
+    display: block; height: 100%; width: 0%; border-radius: 999px;
+    background: linear-gradient(90deg, #17c964, #2ee6a8);
+    transition: width .45s cubic-bezier(.22,.9,.3,1);
+  }
+
+  /* ---------- Station list ---------- */
+  .card {
+    background: #fff; border-radius: 26px; margin-top: 14px;
+    padding: 10px 8px;
+    box-shadow: 0 18px 36px -24px rgba(18, 49, 78, .35);
+  }
+  .row {
+    display: grid; grid-template-columns: 26px 26px 1fr auto; align-items: center; gap: 6px;
+    width: 100%; min-height: 54px; padding: 5px 10px 5px 6px;
+    border: 2px solid transparent; border-radius: 16px; background: transparent;
+    font: inherit; text-align: left; cursor: default; color: inherit;
+  }
+  .row .num { font-size: 13px; font-weight: 700; color: #93a5b8; text-align: right; font-variant-numeric: tabular-nums; }
+  .rail { position: relative; align-self: stretch; min-height: 44px; display: flex; align-items: center; justify-content: center; }
+  .rail::before, .rail::after {
+    content: ""; position: absolute; left: 50%; width: 3px; margin-left: -1.5px; background: #cfdbe4;
+  }
+  .rail::before { top: 0; height: 50%; }
+  .rail::after { top: 50%; height: 50%; }
+  .row:first-child .rail::before, .row:last-child .rail::after { display: none; }
+  .row.done .rail::before, .row.done .rail::after { background: #17a34a; }
+  .row.next .rail::before { background: #17a34a; }
+  .dot {
+    position: relative; z-index: 1; width: 24px; height: 24px; border-radius: 50%;
+    border: 3px solid #b9c9d6; background: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 800; color: #fff; flex: none;
+  }
+  .row.done .dot { background: #17a34a; border-color: #17a34a; }
+  .row.next .dot { border-color: #f59e0b; background: #fff7e0; box-shadow: 0 0 0 4px rgba(245,158,11,.22); }
+  .row.next .dot::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #f59e0b; }
+  .name { font-size: 16.5px; font-weight: 600; color: #5b7186; line-height: 1.2; letter-spacing: -.01em; }
+  .row.done .name { color: #12314e; font-weight: 700; }
+  .row.next { background: #fff6dd; border-color: #f5a623; cursor: pointer; }
+  .row.next .name { color: #12314e; font-weight: 800; font-size: 18px; }
+  .row.next .num { color: #d97706; }
+  .row.undoable { cursor: pointer; }
+  .row:active.next { background: #ffedb8; }
+  .badge {
+    font-size: 12.5px; font-weight: 700; color: #64798e; background: #eef2f6;
+    border-radius: 999px; padding: 6px 11px; white-space: nowrap; font-variant-numeric: tabular-nums;
+  }
+  .badge.done { color: #128a3e; background: #dcf5e3; font-weight: 800; letter-spacing: .04em; }
+  .badge.next { color: #fff; background: linear-gradient(90deg, #f59e0b, #f97316); font-weight: 800; }
+  .badge.key { color: #0369a1; background: #e0f2fe; }
+
+  /* ---------- Bottom actions ---------- */
+  .actions {
+    position: sticky; bottom: 0; z-index: 5;
+    display: flex; gap: 12px;
+    padding: 14px 0 calc(10px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    background: linear-gradient(180deg, rgba(250,247,238,0), rgba(250,247,238,.94) 38%);
+  }
+  .btn {
+    font: inherit; font-weight: 800; font-size: 16px; border-radius: 18px; white-space: nowrap;
+    min-height: 60px; padding: 12px 10px; cursor: pointer; border: 2px solid transparent;
+    transition: transform .08s ease, background .2s ease;
+  }
+  .btn:active { transform: scale(.98); }
+  .btn-reset { flex: 0 0 36%; background: #fff; color: #dc2626; border-color: #fca5a5; }
+  .btn-reset.armed { background: #dc2626; color: #fff; border-color: #dc2626; font-size: 14.5px; }
+  .btn-go {
+    flex: 1 1 auto; color: #fff; border: none;
+    background: linear-gradient(135deg, #0a2e4f, #0e5a74);
+    box-shadow: 0 14px 26px -14px rgba(8, 47, 82, .7);
+  }
+  .note { text-align: center; font-size: 13px; color: #5b7186; font-weight: 600; margin: 2px 8px 0; padding-bottom: 4px; }
+
+  /* ---------- Toast ---------- */
+  .toast {
+    position: fixed; left: 50%; top: calc(14px + env(safe-area-inset-top, 0px)); z-index: 20;
+    transform: translate(-50%, -80px); opacity: 0; pointer-events: none;
+    background: #0a2e4f; color: #fff; font-weight: 800; font-size: 15px;
+    border-radius: 999px; padding: 13px 20px; text-align: center; max-width: calc(100vw - 32px);
+    box-shadow: 0 16px 32px -12px rgba(8,47,82,.6);
+    transition: transform .35s cubic-bezier(.22,.9,.3,1), opacity .35s ease;
+  }
+  .toast.show { transform: translate(-50%, 0); opacity: 1; }
+  .toast b { color: #ffd23e; }
+
+  @media (max-width: 380px) {
+    .sisa { min-width: 118px; padding: 10px; }
+    .name { font-size: 16px; }
+    .badge { font-size: 11.5px; padding: 5px 8px; }
+    .badge.next { font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="head">
+    <span class="chip"><i></i>CSOT&nbsp;•&nbsp;RANGKASBITUNG LINE</span>
+    <div class="head-main">
+      <div class="route">
+        <div class="from" id="fromName">Tanah Abang</div>
+        <div class="to"><span class="arrow">→</span><span id="toName">Rangkasbitung</span></div>
+      </div>
+      <div class="sisa">
+        <div class="lbl" id="sisaLbl">Sisa ke Rangkasbitung</div>
+        <div class="big" id="sisaBig">±104 menit</div>
+        <div class="sub" id="sisaSub">perkiraan dari Tanah Abang</div>
+      </div>
+    </div>
+    <div class="prog-row">
+      <span class="txt" id="progTxt">0 dari 20 stasiun selesai</span>
+      <span class="pct" id="progPct">0%</span>
+    </div>
+    <div class="bar"><i id="progBar"></i></div>
+  </header>
+
+  <main class="card" id="list" aria-label="Daftar stasiun"></main>
+
+  <div class="actions">
+    <button type="button" class="btn btn-reset" id="btnReset">↺&nbsp; Reset Rute</button>
+    <button type="button" class="btn btn-go" id="btnGo">Tanah Abang Selesai&nbsp; ✓</button>
+  </div>
+  <p class="note" id="note">Waktu = perkiraan dari Tanah Abang • Klik setelah pintu ditutup</p>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* 20 stasiun Tanah Abang -> Rangkasbitung (termasuk Jatake, beroperasi 28 Jan 2026),
+     cum = perkiraan menit kumulatif dari Tanah Abang, total ±104 mnt (1 jam 44, Gapeka 2026 via ModaHub).
+     Waktu perkiraan, bukan jadwal resmi. */
+  var STATIONS = [
+    ["Tanah Abang", 0], ["Palmerah", 4], ["Kebayoran", 9], ["Pondok Ranji", 15],
+    ["Jurangmangu", 19], ["Sudimara", 23], ["Rawa Buntu", 28], ["Serpong", 33],
+    ["Cisauk", 39], ["Cicayur", 45], ["Jatake", 50], ["Parung Panjang", 56],
+    ["Cilejit", 62], ["Daru", 68], ["Tenjo", 73], ["Tigaraksa", 79],
+    ["Cikoya", 84], ["Maja", 90], ["Citeras", 96], ["Rangkasbitung", 104]
+  ];
+  var TOTAL = STATIONS.length;
+  var KEY = "rute-csot-rangkas-v1";
+
+  /* state.dir: "rangkas" = Tanah Abang -> Rangkasbitung, "tanahabang" = Rangkasbitung -> Tanah Abang
+     state.done: jumlah stasiun selesai pada arah saat ini (0..23; 24 langsung kebalik) */
+  var state = { dir: "rangkas", done: 0 };
+  try {
+    var saved = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (saved && (saved.dir === "rangkas" || saved.dir === "tanahabang") &&
+        typeof saved.done === "number" && saved.done >= 0 && saved.done < TOTAL) {
+      state = { dir: saved.dir, done: Math.floor(saved.done) };
+    }
+  } catch (e) { /* localStorage tidak tersedia: jalan tanpa simpan */ }
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  function order() {
+    /* indeks stasiun sesuai arah perjalanan saat ini */
+    var idx = STATIONS.map(function (_, i) { return i; });
+    return state.dir === "rangkas" ? idx : idx.reverse();
+  }
+
+  var els = {
+    from: document.getElementById("fromName"),
+    to: document.getElementById("toName"),
+    sisaLbl: document.getElementById("sisaLbl"),
+    sisaBig: document.getElementById("sisaBig"),
+    sisaSub: document.getElementById("sisaSub"),
+    progTxt: document.getElementById("progTxt"),
+    progPct: document.getElementById("progPct"),
+    progBar: document.getElementById("progBar"),
+    list: document.getElementById("list"),
+    btnGo: document.getElementById("btnGo"),
+    btnReset: document.getElementById("btnReset"),
+    note: document.getElementById("note"),
+    toast: document.getElementById("toast")
+  };
+
+  var toastTimer = null;
+  function toast(html) {
+    els.toast.innerHTML = html;
+    els.toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { els.toast.classList.remove("show"); }, 3600);
+  }
+
+  function render(scrollToNext) {
+    var ord = order();
+    var origin = STATIONS[ord[0]], dest = STATIONS[ord[TOTAL - 1]];
+    /* titik acuan estimasi: stasiun terakhir selesai, atau stasiun awal kalau belum ada */
+    var refIdx = state.done > 0 ? ord[state.done - 1] : ord[0];
+    var ref = STATIONS[refIdx];
+    var sisaDest = Math.abs(dest[1] - ref[1]);
+
+    els.from.textContent = origin[0];
+    els.to.textContent = dest[0];
+    els.sisaLbl.textContent = "Sisa ke " + dest[0];
+    els.sisaBig.textContent = "±" + sisaDest + " menit";
+    els.sisaSub.textContent = "perkiraan dari " + ref[0];
+
+    var pct = Math.round((state.done / TOTAL) * 100);
+    els.progTxt.textContent = state.done + " dari " + TOTAL + " stasiun selesai";
+    els.progPct.textContent = pct + "%";
+    els.progBar.style.width = pct + "%";
+
+    els.note.textContent = "Waktu = perkiraan dari " + ref[0] +
+      " • Klik setelah pintu ditutup" +
+      (state.done > 0 ? " • Salah klik? Ketuk stasiun selesai terakhir buat batalin" : "");
+
+    var html = "";
+    for (var pos = 0; pos < TOTAL; pos++) {
+      var st = STATIONS[ord[pos]];
+      var mins = Math.abs(st[1] - ref[1]);
+      var cls, badge, dot, attrs = "", tag = "div";
+      if (pos < state.done) {
+        cls = "done" + (pos === state.done - 1 ? " undoable" : "");
+        badge = '<span class="badge done">✓ SELESAI</span>';
+        dot = "✓";
+        if (pos === state.done - 1) {
+          tag = "button";
+          attrs = ' type="button" data-act="undo" title="Ketuk buat batalin" aria-label="' + st[0] + ' selesai, ketuk buat batalin"';
+        }
+      } else if (pos === state.done) {
+        cls = "next";
+        badge = '<span class="badge next">BERIKUTNYA' + (mins > 0 ? " • ±" + mins + " mnt lagi" : "") + "</span>";
+        dot = "";
+        tag = "button";
+        attrs = ' type="button" data-act="go" aria-label="Tandai ' + st[0] + ' selesai"';
+      } else {
+        cls = "";
+        var key = (st[0] === "Serpong" || pos === TOTAL - 1) ? " key" : "";
+        badge = '<span class="badge' + key + '">±' + mins + " mnt lagi</span>";
+        dot = "";
+      }
+      html += "<" + tag + ' class="row ' + cls + '"' + attrs + ">" +
+        '<span class="num">' + ("0" + (pos + 1)).slice(-2) + "</span>" +
+        '<span class="rail"><span class="dot">' + dot + "</span></span>" +
+        '<span class="name">' + st[0] + "</span>" + badge + "</" + tag + ">";
+    }
+    els.list.innerHTML = html;
+
+    var nextSt = STATIONS[ord[state.done]];
+    els.btnGo.innerHTML = nextSt[0] + " Selesai&nbsp; ✓";
+
+    if (scrollToNext) {
+      var nextRow = els.list.querySelector(".row.next");
+      if (nextRow) {
+        var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        setTimeout(function () {
+          nextRow.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+        }, 60);
+      }
+    }
+  }
+
+  function buzz() { if (navigator.vibrate) navigator.vibrate(25); }
+
+  function advance() {
+    var ord = order();
+    var arrived = STATIONS[ord[state.done]][0];
+    state.done += 1;
+    buzz();
+    if (state.done >= TOTAL) {
+      /* sampai tujuan: otomatis kebalik arah, stasiun tujuan jadi awal arah balik */
+      state.dir = state.dir === "rangkas" ? "tanahabang" : "rangkas";
+      state.done = 1;
+      save();
+      render(false);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      var dest = STATIONS[order()[TOTAL - 1]][0];
+      toast("Sampai <b>" + arrived + "</b> ✓ &nbsp;Arah balik siap: " + arrived + " → " + dest);
+      return;
+    }
+    save();
+    render(true);
+  }
+
+  function undo() {
+    if (state.done <= 0) return;
+    state.done -= 1;
+    buzz();
+    save();
+    render(false);
+  }
+
+  els.list.addEventListener("click", function (ev) {
+    var row = ev.target.closest("[data-act]");
+    if (!row) return;
+    if (row.getAttribute("data-act") === "go") advance();
+    else if (row.getAttribute("data-act") === "undo") undo();
+  });
+  els.btnGo.addEventListener("click", advance);
+
+  var resetArmed = false, resetTimer = null;
+  els.btnReset.addEventListener("click", function () {
+    if (!resetArmed) {
+      resetArmed = true;
+      els.btnReset.classList.add("armed");
+      els.btnReset.textContent = "Yakin reset rute?";
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(disarmReset, 3000);
+      return;
+    }
+    disarmReset();
+    state = { dir: "rangkas", done: 0 };
+    buzz();
+    save();
+    render(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    toast("Rute direset: <b>Tanah Abang → Rangkasbitung</b>");
+  });
+  function disarmReset() {
+    resetArmed = false;
+    els.btnReset.classList.remove("armed");
+    els.btnReset.innerHTML = "↺&nbsp; Reset Rute";
+    clearTimeout(resetTimer);
+  }
+
+  render(false);
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>
